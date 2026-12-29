@@ -1,6 +1,6 @@
 # Kelly Chang's website
 
-The source of https://hanqian258.github.io/kelly-chang.github.io/. **Everything in this repository is public,** including older versions of each file.
+The source of Kelly's website. Its address follows the repository's name: `hanqian258.github.io` is served at https://hanqian258.github.io, and any other name at `https://hanqian258.github.io/<name>/`. **Everything in this repository is public,** including older versions of each file.
 
 | Where | What |
 | --- | --- |

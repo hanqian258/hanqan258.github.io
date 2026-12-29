@@ -2,7 +2,7 @@ extends: default
 configuration:
   pageTitle: Kelly Chang
   analytics: null
-  baseUrl: hanqian258.github.io/kelly-chang.github.io
+  baseUrl: hanqian258.github.io
   # Second lock: only the pictures that a published page uses are put online.
   publishAssets: referenced
   # Fonts are served from the site itself, so visitors don't contact Google.
