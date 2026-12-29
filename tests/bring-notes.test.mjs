@@ -112,3 +112,17 @@ test("a note can't replace one of the site's own pages", () => {
   writeFileSync(join(s.content, "experiences/mine.md"), "own page")
   assert.equal(plan(s.vault, s.content).problems.length, 3)
 })
+
+test("a page made in Obsidian gets its file name as title", () => {
+  const s = setup({
+    "courses/Fall 2026 Courses & Thoughts.md": "---\npublish: true\n---\nThis semester",
+    "courses/Empty title.md": '---\ntitle: ""\npublish: true\n---\ntext',
+    "courses/New page.md": "No properties yet",
+  })
+  const r = plan(s.vault, s.content)
+  assert.deepEqual(r.problems, [])
+  write(r, s.content)
+  assert.match(s.read("courses/Fall 2026 Courses & Thoughts.md"), /^---\ntitle: "Fall 2026 Courses & Thoughts"\npublish: true\n---\n/)
+  assert.equal(s.read("courses/Empty title.md").match(/title:/g).length, 1)
+  assert.equal(existsSync(join(s.content, "courses/New page.md")), false)
+})

@@ -79,7 +79,8 @@ export function plan(vault, content, manifest = {}) {
 
   for (const { path, props, body } of notes) {
     const say = (text) => problems.push(`${path}: ${text}`)
-    if (!value(props, "title")[0]?.replace(/["']/g, "")) say("has no title")
+    // A page made in Obsidian often has no title property. Its file name is the title that Kelly sees there.
+    const titled = value(props, "title")[0]?.replace(/["']/g, "")
     if (path.startsWith("papers/") && value(props, "status")[0] !== "read") say(`its status is "${value(props, "status")[0] ?? ""}", not "read"`)
     const picture = (target) => {
       const file = find(target, path, "file")
@@ -120,7 +121,8 @@ export function plan(vault, content, manifest = {}) {
       warnings.push(`${path}: the link to a private note is now plain text, "${label}"`)
       return label
     })
-    const kept = props.filter((p) => KEEP.includes(p.key))
+    const kept = props.filter((p) => KEEP.includes(p.key) && (titled || p.key !== "title"))
+    if (!titled) kept.unshift({ lines: [`title: ${JSON.stringify(basename(path, ".md"))}`] })
     const page = `---\n${kept.flatMap((p) => p.lines).join("\n")}\n---\n${text.startsWith("\n") ? "" : "\n"}${text}`
     for (const [pattern, name] of PROBLEMS) {
       const hit = pattern.exec(page)
