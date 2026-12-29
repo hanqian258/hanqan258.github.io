@@ -1,0 +1,72 @@
+extends: default
+configuration:
+  pageTitle: Kelly Chang
+  analytics: null
+  baseUrl: hanqian258.github.io
+  # Second lock: only the pictures that a published page uses are put online.
+  publishAssets: referenced
+  # Fonts are served from the site itself, so visitors don't contact Google.
+  fonts:
+    fontOrigin: selfHosted
+  theme:
+    typography:
+      header: Hanken Grotesk
+      body: Literata
+      code: IBM Plex Mono
+    colors:
+      lightMode:
+        light: "#ffffff"
+        lightgray: "#dfe3ea"
+        gray: "#667085"
+        darkgray: "#2f3745"
+        dark: "#10151f"
+        secondary: "#1d4fd7"
+        tertiary: "#c01f68"
+        highlight: rgba(37, 99, 235, 0.08)
+        textHighlight: "#ffe58a99"
+      darkMode:
+        light: "#0f131b"
+        lightgray: "#2a3140"
+        gray: "#97a1b3"
+        darkgray: "#d5dae4"
+        dark: "#f4f6fa"
+        secondary: "#8fb2ff"
+        tertiary: "#ff8abb"
+        highlight: rgba(143, 178, 255, 0.12)
+        textHighlight: "#7a620066"
+plugins:
+  - source: "@quartz-community/created-modified-date"
+    options:
+      defaultDateType: published
+      priority: [frontmatter]
+  # First lock: a page without "publish: true" is never put online.
+  - source: "@quartz-community/explicit-publish"
+    enabled: true
+  - source: "@quartz-community/explorer"
+    options:
+      title: Pages
+      folderDefaultState: collapsed
+      useSavedState: false
+  - source: "@quartz-community/footer"
+    options:
+      # When the Substack exists, add a line here:  Substack: https://NAME.substack.com
+      links:
+        GitHub: https://github.com/hanqian258
+        Discord Community: null
+        LinkedIn: https://www.linkedin.com/in/kellychang-529a2223b
+  - source: "@quartz-community/graph"
+    enabled: false
+  - source: "@quartz-community/reader-mode"
+    enabled: false
+  - source: "@quartz-community/canvas-page"
+    enabled: false
+  - source: "@quartz-community/bases-page"
+    enabled: false
+  - source: "@quartz-community/encrypted-pages"
+    enabled: false
+  - source: "@quartz-community/note-properties"
+    options:
+      hidePropertiesView: true
+  - source: "@quartz-community/folder-page"
+    options:
+      showFolderCount: false

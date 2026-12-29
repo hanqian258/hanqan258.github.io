@@ -1,0 +1,114 @@
+import assert from "node:assert/strict"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { test } from "node:test"
+import { plan, write } from "../scripts/bring-notes.mjs"
+
+function setup(files) {
+  const root = mkdtempSync(join(tmpdir(), "notes-"))
+  const vault = join(root, "vault"), content = join(root, "content")
+  mkdirSync(content)
+  const put = (path, text) => {
+    mkdirSync(dirname(join(vault, path)), { recursive: true })
+    writeFileSync(join(vault, path), text)
+  }
+  for (const [path, text] of Object.entries(files)) put(path, text)
+  return { vault, content, put, read: (p) => readFileSync(join(content, p), "utf8") }
+}
+const note = (body, publish = "true", more = "") => `---\ntitle: "A"\n${more}publish: ${publish}\n---\n\n${body}\n`
+
+test("only a clear 'publish: true' is copied", () => {
+  const s = setup({
+    "courses/yes.md": note("hello"),
+    "courses/no.md": note("secret", "false"),
+    "courses/maybe.md": note("secret", "yes"),
+    "courses/quoted.md": note("secret", '"true"'),
+    "courses/none.md": "no properties, publish: true",
+    "courses/body.md": "---\ntitle: A\n---\n\npublish: true\n",
+    "courses/nested.md": "---\ntitle: A\nx:\n  publish: true\n---\nsecret",
+    "courses/twice.md": "---\ntitle: A\npublish: true\npublish: false\n---\nsecret",
+    "templates/page.md": note("template"),
+  })
+  const r = plan(s.vault, s.content)
+  assert.deepEqual([...r.out.keys()], ["courses/yes.md"])
+  assert.equal(r.unsure.length, 3)
+  assert.deepEqual(r.problems, [])
+})
+
+test("private properties and hidden comments are left out", () => {
+  const s = setup({ "papers/a.md": note("open %%hidden one%% text <!-- hidden two -->", "true", 'status: read\npdf: "https://drive.google.com/x"\nweek: "w"\nauthors:\n  - "Ann"\n') })
+  const r = plan(s.vault, s.content)
+  assert.deepEqual(r.problems, [])
+  write(r, s.content)
+  const page = s.read("papers/a.md")
+  assert.doesNotMatch(page, /hidden|drive|status|week/)
+  assert.match(page, /authors:\n  - "Ann"/)
+})
+
+test("contact details, private links and unread papers stop the run", () => {
+  for (const [path, body] of [
+    ["courses/a.md", "write to ann@example.com"],
+    ["courses/a.md", "call (555) 010-1234"],
+    ["courses/a.md", "[here](https://drive.google.com/file/d/1)"],
+    ["courses/a.md", "never closed %% secret"],
+    ["courses/a.md", "[[scan.pdf]]"],
+    ["courses/a.md", "![[missing.png]]"],
+    ["courses/a.md", "![[b]]"],
+    ["papers/a.md", "I have not read this"],
+    ["other/a.md", "wrong folder"],
+  ]) {
+    const s = setup({ [path]: note(body), "courses/b.md": note("secret", "false") })
+    const r = plan(s.vault, s.content)
+    assert.ok(r.problems.length, body)
+    assert.throws(() => write(r, s.content), /nothing was changed/)
+    assert.equal(existsSync(join(s.content, path)), false)
+  }
+})
+
+test("a DOI, an arXiv number and an equation are not phone numbers", () => {
+  const s = setup({ "courses/a.md": note("https://doi.org/10.1038/s41534-019-0140-4 arXiv:2507.06587 $h = 6.626 \\times 10^{-34}$ 2026-12-29") })
+  assert.deepEqual(plan(s.vault, s.content).problems, [])
+})
+
+test("links work between public notes and don't reveal private ones", () => {
+  const s = setup({
+    "courses/a.md": note("[[b|see B]] [[c]] [[2026-private-plan|my plan]] [plain](c.md) ![[pic.png|300]]"),
+    "courses/b.md": note("b"),
+    "courses/c.md": note("c", "false"),
+    "courses/2026-private-plan.md": note("p", "false"),
+    "attachments/pic.png": "picture",
+    "attachments/other.png": "other picture",
+  })
+  const r = plan(s.vault, s.content)
+  assert.deepEqual(r.problems, [])
+  write(r, s.content)
+  const page = s.read("courses/a.md")
+  assert.match(page, /\[\[courses\/b\|see B\]\] c my plan plain !\[\[attachments\/pic\.png\|300\]\]/)
+  assert.doesNotMatch(page, /2026-private-plan/)
+  assert.equal(existsSync(join(s.content, "attachments/other.png")), false)
+})
+
+test("the second run: changed, edited on the site, and unpublished", () => {
+  const s = setup({ "courses/a.md": note("one"), "courses/b.md": note("two") })
+  const record = write(plan(s.vault, s.content), s.content)
+  let r = plan(s.vault, s.content, record)
+  assert.deepEqual([r.added, r.changed, r.removed], [[], [], []])
+
+  s.put("courses/a.md", note("one, changed"))
+  s.put("courses/b.md", note("two", "false"))
+  r = plan(s.vault, s.content, record)
+  assert.deepEqual([r.changed, r.removed], [["courses/a.md"], ["courses/b.md"]])
+  const next = write(r, s.content)
+  assert.equal(existsSync(join(s.content, "courses/b.md")), false)
+
+  writeFileSync(join(s.content, "courses/a.md"), "edited here")
+  assert.match(plan(s.vault, s.content, next).problems[0], /edited on the website/)
+})
+
+test("a note can't replace one of the site's own pages", () => {
+  const s = setup({ "projects/x.md": note("x"), "experiences/mine.md": note("new"), "courses/index.md": note("new") })
+  mkdirSync(join(s.content, "experiences"))
+  writeFileSync(join(s.content, "experiences/mine.md"), "own page")
+  assert.equal(plan(s.vault, s.content).problems.length, 3)
+})
