@@ -50,6 +50,31 @@ function properties(head) {
 }
 const value = (props, key) => props.filter((p) => p.key === key).map((p) => p.lines.join("\n").replace(/^[^:]*:/, "").replace(/\s#.*$/, "").trim())
 
+// Phone photos carry the place where they were taken. Keeps only the orientation, so that photos aren't sideways.
+export function withoutPhotoData(data) {
+  if (data[0] !== 0xff || data[1] !== 0xd8) return data
+  const parts = [data.subarray(0, 2)]
+  let orientation = 1, at = 2
+  while (at + 4 <= data.length && data[at] === 0xff && data[at + 1] !== 0xda) {
+    const marker = data[at + 1], end = at + 2 + data.readUInt16BE(at + 2)
+    const part = data.subarray(at, end)
+    if (marker === 0xe1 && part.toString("latin1", 4, 10) === "Exif\0\0") {
+      const tiff = part.subarray(10), little = tiff.toString("latin1", 0, 2) === "II"
+      const u16 = (i) => (i + 2 > tiff.length ? 0 : little ? tiff.readUInt16LE(i) : tiff.readUInt16BE(i))
+      const start = tiff.length < 8 ? 0 : little ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4)
+      for (let n = 0; n < u16(start); n++) if (u16(start + 2 + n * 12) === 0x0112) orientation = u16(start + 10 + n * 12)
+    }
+    // Keep what is needed to draw the picture: no Exif, XMP, IPTC, comments or other extras.
+    if (!(marker >= 0xe1 && marker <= 0xef && marker !== 0xe2 && marker !== 0xee) && marker !== 0xfe) parts.push(part)
+    at = end
+  }
+  if (orientation > 1 && orientation < 9)
+    parts.splice(1, 0, Buffer.from([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]))
+  // iPhone photos can have a second picture with its own data after the first one, so stop at the end mark.
+  const stop = data.indexOf(Buffer.from([0xff, 0xd9]), at)
+  return Buffer.concat([...parts, stop < 0 ? data.subarray(at) : data.subarray(at, stop + 2)])
+}
+
 export function plan(vault, content, manifest = {}) {
   const files = walk(vault)
   const notes = [], unsure = [], problems = [], warnings = []
@@ -85,7 +110,9 @@ export function plan(vault, content, manifest = {}) {
     const picture = (target) => {
       const file = find(target, path, "file")
       if (!file) return say(`the picture "${target}" wasn't found`)
-      out.set(file, { from: file, data: readFileSync(join(vault, file)) })
+      const data = withoutPhotoData(readFileSync(join(vault, file)))
+      if (!/\.jpe?g$/i.test(file) && /eXIf|EXIF|<x:xmpmeta/.test(data.toString("latin1"))) return say(`the picture ${file} may hold the place where it was taken. Export it as a JPEG`)
+      out.set(file, { from: file, data })
       warnings.push(`${path}: shows the picture ${file}. Look at it before it goes online`)
       return file
     }

@@ -16,6 +16,8 @@ The source of Kelly's website. Its address follows the repository's name: `hanqi
 3. Read each page it lists. Look for other people's names, unpublished lab results, graded work, and figures or long quotes from papers. The script can't recognize those.
 4. Run it again with `--write`, then commit and push to `main`. The site updates by itself.
 
+Photos lose their hidden data, such as the place where they were taken.
+
 The script stops on an email address, phone number, private link, missing picture, or paper that isn't marked as read.
 
 To take a note offline, set `publish` back to `false` and do the same. Its old text stays in this repository's history.

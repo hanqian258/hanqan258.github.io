@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
-import { plan, write } from "../scripts/bring-notes.mjs"
+import { plan, withoutPhotoData, write } from "../scripts/bring-notes.mjs"
 
 function setup(files) {
   const root = mkdtempSync(join(tmpdir(), "notes-"))
@@ -125,4 +125,14 @@ test("a page made in Obsidian gets its file name as title", () => {
   assert.match(s.read("courses/Fall 2026 Courses & Thoughts.md"), /^---\ntitle: "Fall 2026 Courses & Thoughts"\npublish: true\n---\n/)
   assert.equal(s.read("courses/Empty title.md").match(/title:/g).length, 1)
   assert.equal(existsSync(join(s.content, "courses/New page.md")), false)
+})
+
+test("photos lose their place and other data, but keep the orientation", () => {
+  const exif = Buffer.concat([Buffer.from("Exif\0\0II*\0", "latin1"), Buffer.from([8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0]), Buffer.from("GPS 37.87")])
+  const segment = (marker, body) => Buffer.concat([Buffer.from([0xff, marker, 0, body.length + 2]), body])
+  const picture = Buffer.concat([Buffer.from([0xff, 0xd8]), segment(0xe1, exif), segment(0xfe, Buffer.from("comment")), segment(0xdb, Buffer.from("table")), Buffer.from([0xff, 0xda, 0, 2, 1, 2, 3, 0xff, 0xd9]), Buffer.from("GPS second")])
+  const clean = withoutPhotoData(picture)
+  assert.doesNotMatch(clean.toString("latin1"), /GPS|comment/)
+  assert.match(clean.toString("latin1"), /table/)
+  assert.equal(clean[31], 6)
 })
