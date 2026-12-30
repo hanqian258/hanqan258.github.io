@@ -28,56 +28,62 @@ h1.article-title {
   }
 }
 
-// Home page
-.home .hero {
-  margin: 1.5rem 0 2.5rem;
-}
-.home .fringes {
-  aspect-ratio: 1200 / 420;
-  background: var(--secondary);
-  -webkit-mask: url("static/fringes.svg") left center / cover no-repeat;
-  mask: url("static/fringes.svg") left center / cover no-repeat;
-}
-.home .lead {
-  font-size: clamp(1.25rem, 2.6vw, 1.55rem);
-  line-height: 1.4;
-  color: var(--dark);
-  max-width: 34em;
-  margin: 1.6rem 0 0;
-}
-.home .sections ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  border-top: 1px solid var(--lightgray);
-}
-.home .sections li {
-  padding: 0.85rem 0 0.85rem 11rem;
-  margin: 0;
-  border-bottom: 1px solid var(--lightgray);
-}
-.home .sections strong {
-  display: inline-block;
-  width: calc(11rem - 0.25em);
-  margin-left: -11rem;
-  font-family: var(--headerFont);
-  font-size: 1.1rem;
-}
-.home .sections a.internal {
-  background: none;
-  padding: 0;
+// Home page. The page itself is plain text, so that it's easy to edit: the picture, the large first
+// paragraph and the two columns of the first list all come from here.
+article.home {
+  &::before {
+    content: "";
+    display: block;
+    margin-top: 1.5rem;
+    aspect-ratio: 1200 / 420;
+    background: var(--secondary);
+    -webkit-mask: url("static/fringes.svg") left center / cover no-repeat;
+    mask: url("static/fringes.svg") left center / cover no-repeat;
+  }
+  :nth-child(1 of .el-p) > p {
+    font-size: clamp(1.25rem, 2.6vw, 1.55rem);
+    line-height: 1.4;
+    color: var(--dark);
+    margin: 1.6rem 0 2.5rem;
+  }
+  :nth-child(1 of .el-ul) > ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-top: 1px solid var(--lightgray);
+    > li {
+      padding: 0.85rem 0 0.85rem 11rem;
+      margin: 0;
+      border-bottom: 1px solid var(--lightgray);
+    }
+    strong {
+      display: inline-block;
+      width: calc(11rem - 0.25em);
+      margin-left: -11rem;
+      font-family: var(--headerFont);
+      font-size: 1.1rem;
+    }
+    a.internal {
+      background: none;
+      padding: 0;
+    }
+  }
 }
 @media (max-width: 600px) {
-  .home .sections li {
-    padding-left: 0;
-  }
-  .home .sections strong {
-    display: block;
-    width: auto;
-    margin-left: 0;
-  }
-  .home .fringes {
-    aspect-ratio: 4 / 2.4;
+  article.home {
+    &::before {
+      aspect-ratio: 4 / 2.4;
+    }
+    :nth-child(1 of .el-ul) > ul {
+      > li {
+        padding-left: 0;
+      }
+      strong {
+        display: block;
+        width: auto;
+        margin-left: 0;
+      }
+    }
   }
 }
 

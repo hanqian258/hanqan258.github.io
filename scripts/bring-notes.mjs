@@ -10,7 +10,17 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, wr
 import { basename, dirname, extname, join, posix, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-export const FOLDERS = ["courses", "experiences", "papers", "thinking-logs", "weeks"]
+export const FOLDERS = ["courses", "experiences", "papers", "projects", "thinking-logs", "weeks"]
+// The pages that aren't notes: the vault's "website" folder holds them under names that are easy to find.
+export const SITE_PAGES = { "website/home.md": "index.md", "website/about.md": "about.md" }
+for (const folder of FOLDERS) SITE_PAGES[`website/${folder}.md`] = `${folder}/index.md`
+
+// Decides how a page looks. "undated" and "section" hide dates that would mean nothing to a reader.
+function look(page, dated) {
+  if (page === "index.md") return "home"
+  if (/^(experiences|projects)\//.test(page) || page === "about.md") return "undated"
+  return page.endsWith("/index.md") ? "section" : dated ? "" : "undated"
+}
 const KEEP = ["title", "date", "type", "topic", "authors", "year", "link", "peer_reviewed", "tags", "description", "publish"]
 const PICTURES = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]
 const PROBLEMS = [
@@ -75,7 +85,7 @@ export function withoutPhotoData(data) {
   return Buffer.concat([...parts, stop < 0 ? data.subarray(at) : data.subarray(at, stop + 2)])
 }
 
-export function plan(vault, content, manifest = {}) {
+export function plan(vault, content, manifest = {}, today = new Date().toLocaleDateString("en-CA")) {
   const files = walk(vault)
   const notes = [], unsure = [], problems = [], warnings = []
   for (const path of files.filter((f) => f.endsWith(".md") && !f.startsWith("templates/"))) {
@@ -83,13 +93,15 @@ export function plan(vault, content, manifest = {}) {
     const props = properties(head)
     const marks = value(props, "publish")
     if (marks.length === 1 && marks[0] === "true") {
-      if (FOLDERS.includes(path.split("/")[0])) notes.push({ path, props, body })
-      else problems.push(`${path}: is marked, but only notes in ${FOLDERS.join(", ")} can go on the website`)
+      const page = SITE_PAGES[path] ?? (FOLDERS.includes(path.split("/")[0]) ? path : undefined)
+      if (page && !SITE_PAGES[path] && /(^|\/)index\.md$/i.test(page)) problems.push(`${path}: can't be called index.md`)
+      else if (page) notes.push({ path, page, props, body })
+      else problems.push(`${path}: is marked, but only notes in ${FOLDERS.join(", ")} and the pages of the website folder can go online`)
     } else if (marks.length > 1 || (marks.length === 1 && !["false", ""].includes(marks[0]))) {
       unsure.push(`${path}: "publish: ${marks.join(", ")}" is neither true nor false, so it stays private`)
     }
   }
-  const published = new Set(notes.map((n) => n.path))
+  const published = new Map(notes.map((n) => [n.path, n.page.slice(0, -3)]))
   const out = new Map()
 
   // Obsidian finds a link by its full path or by its file name alone.
@@ -102,7 +114,7 @@ export function plan(vault, content, manifest = {}) {
     return same.length === 1 ? same[0] : undefined
   }
 
-  for (const { path, props, body } of notes) {
+  for (const { path, page: site, props, body } of notes) {
     const say = (text) => problems.push(`${path}: ${text}`)
     // A page made in Obsidian often has no title property. Its file name is the title that Kelly sees there.
     const titled = value(props, "title")[0]?.replace(/["']/g, "")
@@ -129,7 +141,7 @@ export function plan(vault, content, manifest = {}) {
       if (target.startsWith("#")) return whole
       const note = find(target, path, "note")
       const shown = label || basename(target.split("#")[0])
-      if (note && published.has(note)) return `[[${note.slice(0, -3)}${target.includes("#") ? `#${target.split("#").slice(1).join("#")}` : ""}|${shown}]]`
+      if (note && published.has(note)) return `[[${published.get(note)}${target.includes("#") ? `#${target.split("#").slice(1).join("#")}` : ""}|${shown}]]`
       warnings.push(`${path}: the link to a private note is now plain text, "${shown}"`)
       return shown
     })
@@ -143,13 +155,23 @@ export function plan(vault, content, manifest = {}) {
         return file ? `![${label}](/${encodeURI(file)}${rest})` : ""
       }
       const note = find(target, path, "note")
-      if (note && published.has(note)) return `[[${note.slice(0, -3)}|${label}]]`
+      if (note && published.has(note)) return `[[${published.get(note)}|${label}]]`
       if (!note) return say(`links to the file ${target}, which can't go online`), label
       warnings.push(`${path}: the link to a private note is now plain text, "${label}"`)
       return label
     })
     const kept = props.filter((p) => KEEP.includes(p.key) && (titled || p.key !== "title"))
     if (!titled) kept.unshift({ lines: [`title: ${JSON.stringify(basename(path, ".md"))}`] })
+    // Without a date the site would show the day of its last update, so remember the day the page first went online.
+    let dated = value(props, "date")[0]?.replace(/["']/g, "")
+    if (!dated) {
+      const before = existsSync(join(content, site)) ? value(properties(split(readFileSync(join(content, site), "utf8")).head), "date")[0] : undefined
+      const old = kept.findIndex((p) => p.key === "date")
+      if (old >= 0) kept.splice(old, 1)
+      kept.push({ lines: [`date: ${before || today}`] })
+    }
+    const style = look(site, dated)
+    if (style) kept.push({ lines: [`cssclasses: [${style}]`] })
     const page = `---\n${kept.flatMap((p) => p.lines).join("\n")}\n---\n${text.startsWith("\n") ? "" : "\n"}${text}`
     for (const [pattern, name] of PROBLEMS) {
       const hit = pattern.exec(page)
@@ -158,18 +180,18 @@ export function plan(vault, content, manifest = {}) {
       if (name.startsWith("a mention")) warnings.push(line)
       else problems.push(line)
     }
-    out.set(path, { from: path, data: Buffer.from(page) })
+    out.set(site, { from: path, data: Buffer.from(page) })
   }
 
   const added = [], changed = []
   for (const [path, item] of out) {
-    if (/(^|\/)index\.md$/i.test(path)) problems.push(`${path}: can't be called index.md`)
     const now = join(content, path)
     if (!existsSync(now)) added.push(path)
     else if (!manifest[path]) problems.push(`${path}: the website already has its own page with this name`)
     else if (hash(readFileSync(now)) !== manifest[path]) problems.push(`${path}: was edited on the website itself. Bring that edit into the vault first`)
     else if (hash(item.data) !== manifest[path]) changed.push(path)
   }
+  if (manifest["index.md"] && !out.has("index.md")) problems.push("website/home.md: is missing or not marked, and the website needs its home page")
   const removed = Object.keys(manifest).filter((path) => !out.has(path))
   return { out, added, changed, removed, problems, warnings, unsure }
 }

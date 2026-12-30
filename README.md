@@ -2,12 +2,20 @@
 
 The source of Kelly's website. Its address follows the repository's name: `hanqian258.github.io` is served at https://hanqian258.github.io, and any other name at `https://hanqian258.github.io/<name>/`. **Everything in this repository is public,** including older versions of each file.
 
-| Where | What |
+**Edit every page in Obsidian, not here.** All of `content/` is copied from Kelly's private vault, and an edit made here stops the next update.
+
+| In the vault | On the website |
 | --- | --- |
-| `content/index.md`, `about.md`, `projects/`, `experiences/` | The site's own pages. Edit them here |
-| `content/courses/`, `papers/`, `thinking-logs/`, `weeks/` | Notes copied from Kelly's private Obsidian vault. Edit them in Obsidian, not here |
-| `notes-on-site.json` | Which notes were copied, so that changes are noticed |
-| `quartz.config.yaml` | Name, colors, fonts and the links at the bottom |
+| `website/home.md`, `website/about.md` | Home and About me |
+| `website/courses.md`, `experiences.md`, `papers.md`, `projects.md`, `thinking-logs.md` | The text at the top of each section |
+| `courses/`, `experiences/`, `papers/`, `projects/`, `thinking-logs/`, `weeks/` | The pages of each section |
+
+| Here | What |
+| --- | --- |
+| `notes-on-site.json` | What was copied, so that changes are noticed |
+| `quartz.config.yaml`, `quartz/` | Name, colors, fonts, the home page picture and the links at the bottom |
+
+On the home page, the first paragraph is shown large and the first list in two columns.
 
 ## Put a note online
 
@@ -24,7 +32,7 @@ To take a note offline, set `publish` back to `false` and do the same. Its old t
 
 ## Add the Substack
 
-Add `Substack: https://NAME.substack.com` under the footer's `links` in `quartz.config.yaml`, and a line on the home page.
+Add `Substack: https://NAME.substack.com` under the footer's `links` in `quartz.config.yaml`, and a line to `website/home.md` in the vault.
 
 ## How it works
 

@@ -107,7 +107,7 @@ test("the second run: changed, edited on the site, and unpublished", () => {
 })
 
 test("a note can't replace one of the site's own pages", () => {
-  const s = setup({ "projects/x.md": note("x"), "experiences/mine.md": note("new"), "courses/index.md": note("new") })
+  const s = setup({ "website/other.md": note("x"), "experiences/mine.md": note("new"), "courses/index.md": note("new") })
   mkdirSync(join(s.content, "experiences"))
   writeFileSync(join(s.content, "experiences/mine.md"), "own page")
   assert.equal(plan(s.vault, s.content).problems.length, 3)
@@ -122,7 +122,7 @@ test("a page made in Obsidian gets its file name as title", () => {
   const r = plan(s.vault, s.content)
   assert.deepEqual(r.problems, [])
   write(r, s.content)
-  assert.match(s.read("courses/Fall 2026 Courses & Thoughts.md"), /^---\ntitle: "Fall 2026 Courses & Thoughts"\npublish: true\n---\n/)
+  assert.match(s.read("courses/Fall 2026 Courses & Thoughts.md"), /^---\ntitle: "Fall 2026 Courses & Thoughts"\npublish: true\ndate: \d{4}-\d\d-\d\d\ncssclasses: \[undated\]\n---\n/)
   assert.equal(s.read("courses/Empty title.md").match(/title:/g).length, 1)
   assert.equal(existsSync(join(s.content, "courses/New page.md")), false)
 })
@@ -135,4 +135,30 @@ test("photos lose their place and other data, but keep the orientation", () => {
   assert.doesNotMatch(clean.toString("latin1"), /GPS|comment/)
   assert.match(clean.toString("latin1"), /table/)
   assert.equal(clean[31], 6)
+})
+
+test("the website folder holds the home page, about page and section pages", () => {
+  const s = setup({
+    "website/home.md": note("**[[website/courses|Courses]]** [[website/about|me]] [[projects/x|X]]"),
+    "website/about.md": note("me"),
+    "website/courses.md": note("intro"),
+    "projects/x.md": note("back [[website/home|home]]"),
+  })
+  const r = plan(s.vault, s.content)
+  assert.deepEqual(r.problems, [])
+  const record = write(r, s.content)
+  assert.deepEqual(Object.keys(record).sort(), ["about.md", "courses/index.md", "index.md", "projects/x.md"])
+  assert.match(s.read("index.md"), /cssclasses: \[home\][\s\S]*\*\*\[\[courses\/index\|Courses\]\]\*\* \[\[about\|me\]\] \[\[projects\/x\|X\]\]/)
+  assert.match(s.read("projects/x.md"), /\[\[index\|home\]\]/)
+
+  s.put("website/home.md", note("oops", "false"))
+  assert.match(plan(s.vault, s.content, record).problems[0], /needs its home page/)
+})
+
+test("a page without a date keeps the day it first went online", () => {
+  const s = setup({ "courses/a.md": note("one", "true", "date:\n") })
+  const record = write(plan(s.vault, s.content, {}, "2026-12-30"), s.content)
+  const later = plan(s.vault, s.content, record, "2027-02-01")
+  assert.deepEqual(later.changed, [])
+  assert.equal(s.read("courses/a.md").match(/date:.*/g).join(), "date: 2026-12-30")
 })
